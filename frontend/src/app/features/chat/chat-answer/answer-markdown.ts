@@ -267,6 +267,8 @@ export function answerRenderer(context: AnswerContext): (markdown: string) => st
         try {
             const html = parser.parse(source, {async: false}) as string;
             const fragment = purify.sanitize(html, {...SANITIZE, RETURN_DOM_FRAGMENT: true});
+            // DOMPurify returns null for markup it cannot parse; an answer that cannot be shown safely is shown empty.
+            if (fragment === null) return '';
             fill(fragment, mint, slots, context, glyph);
             const box = document.createElement('div');
             box.append(fragment);
