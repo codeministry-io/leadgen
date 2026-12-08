@@ -16,7 +16,7 @@
 # `SMOKE_IMAGE` names.
 services:
   greenmail:
-    image: greenmail/standalone:2.1.16
+    image: greenmail/standalone:2.1.17
     environment:
       # One user, no SSL. The IMAP path under test is provider discovery and the search
       # terms, not TLS; TLS is tested against wiremock, where a self-signed certificate
