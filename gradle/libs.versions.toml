@@ -8,7 +8,7 @@ jsoup = "1.24.1"
 # internals, so a JDK bump is exactly where it breaks. A version the BOM moves under
 # us should show up as a diff here, not as a compile error.
 lombok = "1.18.48"
-greenmail = "2.1.16"
+greenmail = "2.1.17"
 # Standalone (shaded) rather than the plain artifact: it brings its own Jetty and
 # would otherwise fight the one Boot puts on the test classpath.
 wiremock = "3.13.2"
