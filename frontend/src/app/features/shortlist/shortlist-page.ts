@@ -430,9 +430,8 @@ export class ShortlistPage {
      * and so answers in a backgrounded tab too — and the page box has to be, which only the
      * rendered grid knows: with the chat docked the page is the window minus the panel. That
      * half reads the grid the stylesheet produced rather than repeating its number, so the
-     * breakpoint is still stated once. Guarded because jsdom has neither `matchMedia` nor
-     * `addEventListener` on the result, and lays nothing out, so a specs run must not depend
-     * on either.
+     * breakpoint is still stated once. Guarded because a server has no `matchMedia`, nor had jsdom
+     * before 31.1, and jsdom lays nothing out, so a specs run must not depend on either.
      */
     private static readonly BOTH_COLUMNS = '(width >= 72rem)';
 
