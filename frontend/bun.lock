@@ -950,7 +950,7 @@
 
     "natural-compare": ["natural-compare@1.4.0", "", {}, "sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw=="],
 
-    "ngx-vflow": ["ngx-vflow@3.0.0", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/common": "^20.0.0 || ^21.0.0 || ^22.0.0", "@angular/core": "^20.0.0 || ^21.0.0 || ^22.0.0", "rxjs": "^7.4.0" } }, "sha512-0J/tzCoAjQvJXkGalktofqpsfmRuogzzsR6+E0Nwb4pUQsm6NTU08S2Sil3ECm9xthQL6KOjpNh7Nqmh0dIKTA=="],
+    "ngx-vflow": ["ngx-vflow@3.0.1", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular/common": "^20.0.0 || ^21.0.0 || ^22.0.0", "@angular/core": "^20.0.0 || ^21.0.0 || ^22.0.0", "rxjs": "^7.4.0" } }, "sha512-+faX5VCbG5enlAeslpavVU1LLIDobxetfWEFFasZoKexEagPdJSYZu1H+aUCmizAiuX+5yqjyOKC/iWAr+4Igw=="],
 
     "node-addon-api": ["node-addon-api@6.1.0", "", {}, "sha512-+eawOlIgy680F0kBzPUNFhMZGtJ1YmqM6l4+Crf4IkImjYrO/mqPwRMh352g23uIaQKFItcQ64I7KMaJxHgAVA=="],
 
