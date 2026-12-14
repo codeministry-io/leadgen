@@ -54,6 +54,12 @@ describe('ChatPanel glyph (ISC-465)', () => {
         dispatch = TestBed.runInInjectionContext(() => injectDispatch(chatEvents));
         fixture = TestBed.createComponent(ChatPanel);
         document.body.appendChild(fixture.nativeElement);
+        // The header asks for the capability in the app, and the panel opens only once it is
+        // present. Unasked, the drawer stays shut, and the specs read only what a closed frame keeps
+        // rendered: the modal `<dialog>` keeps its content, the docked `<aside>` keeps none. jsdom
+        // has `matchMedia` from 31.1 and a 1024px window, which is wide enough to dock.
+        // Dispatched after the component exists, because the store's handler is not listening before that.
+        dispatch.capabilityRequested();
         await settle();
     });
 
@@ -177,6 +183,8 @@ describe('ChatPanel suggestions (ISC-456)', () => {
         vi.spyOn(api, 'ask').mockReturnValue(new Subject<ChatEvent>());
         fixture = TestBed.createComponent(ChatPanel);
         document.body.appendChild(fixture.nativeElement);
+        // Asked as the header asks it, so the panel opens: see the glyph specs above.
+        TestBed.runInInjectionContext(() => injectDispatch(chatEvents)).capabilityRequested();
         await settle();
     });
 
