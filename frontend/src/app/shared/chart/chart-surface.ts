@@ -92,7 +92,7 @@ export class ChartSurface {
      * white box, which on the dark theme is the brightest thing on the page.
      *
      * <p><b>Reduced motion switches the animation off</b> rather than shortening it, the
-     * same rule the funnel rail follows. `matchMedia` is guarded: it is absent in jsdom.
+     * same rule the funnel rail follows. `matchMedia` is guarded: it is absent on a server and in jsdom before 31.1.
      */
     private normalise(option: ChartOption): ChartOption {
         const colours = this.palette();

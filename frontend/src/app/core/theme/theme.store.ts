@@ -65,8 +65,8 @@ export const ThemeStore = signalStore(
             const document = inject(DOCUMENT);
             const dispatcher = inject(Dispatcher);
             const view = document.defaultView;
-            // Guarded rather than assumed: `matchMedia` is absent in the test
-            // environment and on a server, and a missing colour scheme must not be
+            // Guarded rather than assumed: `matchMedia` is absent on a server and
+            // in jsdom before 31.1, and a missing colour scheme must not be
             // able to fail the boot. Same reasoning as the storage try/catch below.
             const media =
                 typeof view?.matchMedia === 'function'

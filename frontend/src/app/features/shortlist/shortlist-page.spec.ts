@@ -75,8 +75,9 @@ function page(over: Partial<ShortlistPayload> = {}): ShortlistPayload {
     };
 }
 
-// Every matchMedia stub below is taken back after each test: jsdom has none, and one left behind
-// answers yes to every query in the next spec of the worker, reduced motion included.
+// Every matchMedia stub below is taken back after each test: jsdom's own (from 31.1) answers for a
+// 1024px window, and a stub left behind answers yes to every query in the next spec of the worker,
+// reduced motion included.
 const MATCH_MEDIA = Object.getOwnPropertyDescriptor(window, 'matchMedia');
 afterEach(() => {
     if (MATCH_MEDIA) Object.defineProperty(window, 'matchMedia', MATCH_MEDIA);
@@ -537,8 +538,9 @@ describe('ShortlistPage', () => {
     });
 
     /**
-     * jsdom implements no `matchMedia` at all, which is why the component guards it — and
-     * why the width has to be stated here for either case to be reachable.
+     * jsdom's own `matchMedia` (from 31.1) answers for a fixed 1024px window, and before 31.1 there
+     * was none, which is why the component guards it — so the width is stated here for either case
+     * to be reachable.
      */
     function widthAllowsBothColumns(matches: boolean): void {
         Object.defineProperty(window, 'matchMedia', {
