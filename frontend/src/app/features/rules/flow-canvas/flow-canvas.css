@@ -75,19 +75,25 @@
     letter-spacing: 0.01em;
 }
 
-/* A handle is only where an edge is anchored; nothing here is connected by hand, so its dot is
-   noise. `::ng-deep` because ngx-vflow draws the dot inside its own component. Hidden rather than
-   given a null template: a null template measures itself with `getBBox`, which jsdom lacks. */
-:host ::ng-deep .default-handle {
-    display: none;
+/* A handle is only where an edge is anchored; nothing here is connected by hand, so it is an empty
+   box with nothing to draw and nothing to catch a pointer. The library places it on its side of the
+   node and reads the edge's end off that point. */
+.flow-canvas-handle {
+    inline-size: 0;
+    block-size: 0;
+    pointer-events: none;
 }
 
-/* ngx-vflow renders every node's HTML inside an SVG `foreignObject`, which clips to its own box
-   by specification. The running node's ring is drawn outside that box, so all that survived were
-   four corner arcs. Letting the element overflow is what makes the ring continuous; the node's
-   own content is bounded by the card and does not spill. */
-:host ::ng-deep foreignObject {
-    overflow: visible;
+/* The arrowheads in the canvas's own muted `currentColor` (ISC-413). The library draws them with
+   `context-stroke`, so the one edge the run is entering would carry a run-coloured arrow while only
+   its line is meant to move; `data-v-marker` is the attribute it offers for overriding exactly
+   that. `::ng-deep` because the markers live in the library's own `<defs>`. */
+:host ::ng-deep [data-v-marker='arrow-closed'] {
+    stroke: currentcolor;
+}
+
+:host ::ng-deep [data-v-marker='arrow-closed'] > * {
+    fill: currentcolor;
 }
 
 .flow-edge {
@@ -142,7 +148,11 @@
     min-block-size: 0;
 }
 
+/* The library fills its parent and paints its pane in `--v-background`: the canvas box's own
+   base-200 rather than the library's default (ISC-400). */
 .flow-canvas-flow {
+    --v-background: var(--color-base-200);
+
     display: block;
     block-size: 100%;
 }

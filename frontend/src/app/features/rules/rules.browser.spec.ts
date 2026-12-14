@@ -48,8 +48,22 @@ function frames(count = 2): Promise<void> {
 }
 
 /**
+ * The harness host bounded the way the app shell bounds a route with `data.fill`, which the
+ * workflow route carries (`.shell.fill` and `.measure.fill` in `app-shell.css`): a column of the
+ * window's height. The screen hands its canvas whatever that column leaves, and the canvas has no
+ * height of its own to fall back on, so outside such a column it would draw in a box zero px high.
+ */
+function shellFill(host: HTMLElement): HTMLElement {
+    host.style.display = 'flex';
+    host.style.flexDirection = 'column';
+    host.style.height = '100dvh';
+    host.style.minHeight = '0';
+    return host;
+}
+
+/**
  * The sheet against a real canvas (ISC-403): a click on the canvas background closes it, a drag
- * that pans the canvas does not. jsdom has no layout and no d3 pan, so this half lives here.
+ * that pans the canvas does not. jsdom has no layout and no pointer pan, so this half lives here.
  */
 describe('Rules — closing the sheet from the canvas (ISC-403)', () => {
     let http: HttpTestingController;
@@ -67,7 +81,7 @@ describe('Rules — closing the sheet from the canvas (ISC-403)', () => {
         });
         http = TestBed.inject(HttpTestingController);
         harness = await RouterTestingHarness.create();
-        document.body.appendChild(harness.fixture.nativeElement as HTMLElement);
+        document.body.appendChild(shellFill(harness.fixture.nativeElement as HTMLElement));
     });
 
     afterEach(() => {
@@ -111,20 +125,20 @@ describe('Rules — closing the sheet from the canvas (ISC-403)', () => {
         throw new Error('no free canvas background');
     }
 
-    /** What a mouse sends, in the browser's order: both pointer and mouse events, since d3-zoom pans on the latter. */
+    /** What a mouse sends, in the browser's order: pointer events, which the library pans on, and the mouse events after them. */
     function press(target: Element, x: number, y: number, dx: number, dy: number): void {
         const at = (px: number, py: number): MouseEventInit => ({bubbles: true, cancelable: true, composed: true, clientX: px, clientY: py, button: 0, view: window});
-        target.dispatchEvent(new PointerEvent('pointerdown', {...at(x, y), pointerId: 1, isPrimary: true, buttons: 1}));
+        target.dispatchEvent(new PointerEvent('pointerdown', {...at(x, y), pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1}));
         target.dispatchEvent(new MouseEvent('mousedown', {...at(x, y), buttons: 1}));
         if (dx !== 0 || dy !== 0) {
             for (const step of [0.5, 1]) {
                 const px = x + dx * step;
                 const py = y + dy * step;
-                target.dispatchEvent(new PointerEvent('pointermove', {...at(px, py), pointerId: 1, isPrimary: true, buttons: 1}));
+                target.dispatchEvent(new PointerEvent('pointermove', {...at(px, py), pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1}));
                 window.dispatchEvent(new MouseEvent('mousemove', {...at(px, py), buttons: 1}));
             }
         }
-        target.dispatchEvent(new PointerEvent('pointerup', {...at(x + dx, y + dy), pointerId: 1, isPrimary: true}));
+        target.dispatchEvent(new PointerEvent('pointerup', {...at(x + dx, y + dy), pointerId: 1, pointerType: 'mouse', isPrimary: true}));
         window.dispatchEvent(new MouseEvent('mouseup', at(x + dx, y + dy)));
         target.dispatchEvent(new MouseEvent('click', at(x + dx, y + dy)));
     }
@@ -182,7 +196,7 @@ describe('Rules — canvas or pipe by width (ISC-395, ISC-396)', () => {
         });
         http = TestBed.inject(HttpTestingController);
         harness = await RouterTestingHarness.create();
-        document.body.appendChild(harness.fixture.nativeElement as HTMLElement);
+        document.body.appendChild(shellFill(harness.fixture.nativeElement as HTMLElement));
         await harness.navigateByUrl(url);
         for (let round = 0; round < 3; round++) {
             for (const request of http.match(() => true)) {
@@ -284,7 +298,9 @@ describe('Rules — canvas or pipe by width (ISC-395, ISC-396)', () => {
             expect(faded.querySelector('.legend-label')?.textContent?.trim()).toBeTruthy();
         }
 
-        await userEvent.unhover(node(ai.id));
+        // Away onto the page head rather than `unhover`, which parks the pointer at the body's centre:
+        // in a window-high screen that is on the drawing, and as likely as not on another stage.
+        await userEvent.hover(rules().querySelector<HTMLElement>('.rules-head')!);
         harness.detectChanges();
         expect(legend()).toEqual({active: [], faded: []});
 
@@ -370,7 +386,7 @@ describe('Rules — sub-node sections and fullscreen (ISC-406, ISC-407)', () => 
         });
         http = TestBed.inject(HttpTestingController);
         harness = await RouterTestingHarness.create();
-        document.body.appendChild(harness.fixture.nativeElement as HTMLElement);
+        document.body.appendChild(shellFill(harness.fixture.nativeElement as HTMLElement));
     });
 
     afterEach(() => {
