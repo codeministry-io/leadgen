@@ -17,7 +17,7 @@ import {LastRunView} from '@core/model/last-run';
 import {RulesView} from '@core/model/rules-view';
 import {WorkflowStage, WorkflowView} from '@core/model/workflow';
 import {Icon} from '@shared/icon/icon';
-import {Curve, CurveFactory, Edge, HtmlTemplateNode, Vflow, VflowComponent, ViewportState} from 'ngx-vflow';
+import {Curve, CurveFactory, Edge, Node, Vflow, VflowComponent, ViewportState} from 'ngx-vflow';
 import {FlowNode} from '../flow-node/flow-node';
 import {stageCounts} from '../stage-count';
 import {LgIconName} from '@shared/icon/lucide-icons';
@@ -38,7 +38,8 @@ import {
 
 /**
  * One anchor on a node's box, named after the edge kind it serves (`within-out`, `across-in` …).
- * `offsetX` is ngx-vflow's: it moves a top or bottom handle left of the box's centre.
+ * `offsetX` is ngx-vflow's, in flow units: a positive value moves a top or bottom handle right of the box's
+ * centre, a negative one left of it.
  */
 interface FlowHandle {
     readonly id: string;
@@ -82,21 +83,13 @@ interface SubNodeData {
  * A sub-edge as a file-tree branch: from the rail point on the stage's bottom straight down to the
  * sub-node's middle, then right into its left edge. The library's `step` curve pushes a fixed
  * offset out of each handle, which overshoots an indent this narrow and doubles back in a zig-zag.
+ * Drawn from the two nodes' rendered boxes rather than the handle points, so the rail starts on the
+ * card's own bottom edge whatever the handle's geometry.
  */
 const treeBranch: CurveFactory = (params) => {
     const {sourcePoint: from, targetPoint: to} = params;
     if (params.mode !== 'edge') return {path: `M ${from.x},${from.y} V ${to.y} H ${to.x}`};
-    // From the layout's own boxes rather than the handles: the library sets a bottom handle's point
-    // a few px below the box, which would leave a gap between the card and its rail.
-    const box = (id: string) => {
-        const node = params.allNodes.find((n) => n.id === id);
-        if (node === undefined) return null;
-        const size = node as {width?: () => number; height?: () => number};
-        return {...node.point(), width: size.width?.() ?? 0, height: size.height?.() ?? 0};
-    };
-    const parent = box(params.edge.source);
-    const sub = box(params.edge.target);
-    if (parent === null || sub === null) return {path: `M ${from.x},${from.y} V ${to.y} H ${to.x}`};
+    const {sourceNode: parent, targetNode: sub} = params;
     const railX = parent.x + SUB_RAIL_X;
     return {path: `M ${railX},${parent.y + parent.height} V ${sub.y + sub.height / 2} H ${sub.x}`};
 };
@@ -132,6 +125,17 @@ export interface EdgePaint {
 /** How much of the approach into the next stage the stub draws, in the graph's own units. */
 const STUB_LENGTH = 26;
 
+/** The arrowhead at the end of every stage-to-stage connector and of its stub, in flow units. */
+const ARROW = {type: 'arrow-closed', width: 14, height: 14, strokeWidth: 1.5} as const;
+
+/**
+ * How far short of the arrow's tip a path has to end. The library draws `arrow-closed` in a 20-unit
+ * viewBox with its base 7 units behind the tip, and ends its own edge paths that far short so the tip
+ * lands on the node's edge; the stub is a path of ours and has to do the same, or its arrow sits
+ * inside the card, under the node it points at.
+ */
+const ARROW_INSET = (ARROW.width / 20) * 7;
+
 /**
  * Reads an edge's place against the run off its two endpoints' states, never off `RunState.order`
  * itself (that stays `runState`'s business). A stage-to-stage edge's target sits at or after its
@@ -166,7 +170,7 @@ function stubPath(target: LayoutNode | null): string | null {
         return null;
     }
     const x = target.x + target.width / 2;
-    return `M ${x} ${target.y - STUB_LENGTH} L ${x} ${target.y}`;
+    return `M ${x} ${target.y - STUB_LENGTH} L ${x} ${target.y - ARROW_INSET}`;
 }
 
 /**
@@ -183,7 +187,7 @@ function handlesOf(layout: WorkflowLayout): ReadonlyMap<string, readonly FlowHan
         handles.set(nodeId, own);
     };
     for (const edge of layout.edges) {
-        const rail = edge.kind === 'sub' ? (width.get(edge.source) ?? 0) / 2 - SUB_RAIL_X : 0;
+        const rail = edge.kind === 'sub' ? SUB_RAIL_X - (width.get(edge.source) ?? 0) / 2 : 0;
         add(edge.source, {id: sourceHandleOf(edge), type: 'source', position: edge.sourceSide, offsetX: rail});
         add(edge.target, {id: targetHandleOf(edge), type: 'target', position: edge.targetSide, offsetX: 0});
     }
@@ -235,9 +239,9 @@ export function freeArea(box: DOMRect, cover: DOMRect | null, min: number): Free
 type FlowNodeData = StageNodeData | SubNodeData;
 
 /**
- * The px box per node kind. In px rather than rem because the layout computes in px and ngx-vflow
- * html nodes ignore their own width/height; the template binds these on the node itself. A
- * stage holds `lg-flow-node`'s three lines: phase, name, markers and count.
+ * The px box per node kind. In px rather than rem because the layout computes in px. Each node
+ * carries them as its explicit `width`/`height`, and the template binds them on the node's own box
+ * as well. A stage holds `lg-flow-node`'s three lines: phase, name, markers and count.
  */
 export const FLOW_NODE_SIZES: WorkflowLayoutSizes = {
     stage: {width: 200, height: 92},
@@ -290,8 +294,9 @@ const SCORE_BLOCK_KEYS: Readonly<Record<string, string>> = {
  *
  * The box pans and zooms and never moves the page: it fits the whole graph once the nodes are
  * measured, offers zoom in, zoom out and fit as named buttons, and takes every wheel it
- * receives away from d3-zoom: a wheel or a two-finger scroll pans, a pinch or Ctrl/Cmd with the
- * wheel zooms about the pointer, and the page never scrolls. Dragging still pans through d3.
+ * receives away from the library's own wheel handling: a wheel or a two-finger scroll pans, a pinch
+ * or Ctrl/Cmd with the wheel zooms about the pointer, and the page never scrolls. Dragging still pans
+ * through the library's pointer gestures.
  */
 @Component({
     selector: 'lg-flow-canvas',
@@ -350,7 +355,13 @@ export class FlowCanvas {
 
     protected readonly zoom = FLOW_ZOOM;
 
-    private readonly vflow = viewChild.required(VflowComponent);
+    private readonly vflow = viewChild.required<VflowComponent<Node<FlowNodeData>, Edge<EdgePaint>>>(VflowComponent);
+    /**
+     * Whether the library has laid out and measured the graph: set by its `(initialized)` output,
+     * which fires once after the first layout. Nothing measures in a DOM without layout (jsdom), so
+     * it stays false there and no fit, clamp or reveal runs.
+     */
+    protected readonly ready = signal(false);
     private readonly box = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly wheelBox = viewChild.required<ElementRef<HTMLElement>>('wheelBox');
     /**
@@ -384,7 +395,7 @@ export class FlowCanvas {
      * read here handed vflow a fresh array of fresh node objects each second for one number on
      * one card. The template asks `stateOf` and `elapsedOf` per node instead.
      */
-    readonly nodes = computed((): HtmlTemplateNode<FlowNodeData>[] => {
+    readonly nodes = computed((): Node<FlowNodeData>[] => {
         const stages = new Map<string, {stage: WorkflowStage; phaseId: string}>();
         for (const phase of this.workflow().phases) {
             for (const stage of phase.stages) stages.set(stage.id, {stage, phaseId: phase.id});
@@ -397,7 +408,6 @@ export class FlowCanvas {
             return [
                 {
                     id: node.id,
-                    type: 'html-template',
                     point: signal({x: node.x, y: node.y}),
                     width: signal(node.width),
                     height: signal(node.height),
@@ -420,7 +430,6 @@ export class FlowCanvas {
                 target: edge.target,
                 sourceHandle: sourceHandleOf(edge),
                 targetHandle: targetHandleOf(edge),
-                type: 'template' as const,
                 data: signal<EdgePaint>({
                     run: edgeRunState(edge.kind, nodeStates.get(edge.source) ?? null, nodeStates.get(edge.target) ?? null),
                     eclipsed,
@@ -433,16 +442,16 @@ export class FlowCanvas {
                     : {
                           // Straight segments with square corners: the operator asked for no rounded lines.
                           curve: signal<Curve>('step'),
-                          // `currentColor` resolves to the canvas's edge token; the library's own default is a hex.
-                          markers: signal({end: {type: 'arrow-closed' as const, color: 'currentColor', width: 14, height: 14}}),
+                          // The arrow's colour is CSS, not data (flow-canvas.css); its stroke matches the line's 1.5.
+                          markers: signal({end: ARROW}),
                       }),
             };
         });
     });
 
     constructor() {
-        // A capture listener rather than a template binding: it has to run before d3-zoom's own
-        // wheel listener on the svg below, and it has to be non-passive to prevent the default.
+        // A capture listener rather than a template binding: it has to run before the library's own
+        // wheel listener on its pane below, and it has to be non-passive to prevent the default.
         effect((onCleanup) => {
             const box = this.wheelBox().nativeElement;
             const listener = (event: WheelEvent): void => this.onWheel(event);
@@ -458,22 +467,20 @@ export class FlowCanvas {
         // Two frames, like the size change above: the layout re-runs from `expanded`, and the
         // library has to have measured the new nodes before a fit means anything.
         effect((onCleanup) => {
-            const vflow = this.vflow();
-            if (!vflow.initialized()) return;
+            if (!this.ready()) return;
             this.workflow();
             this.expanded();
             let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => untracked(() => this.fit()))));
             onCleanup(() => cancelAnimationFrame(frame));
         });
-        // A drag pans through d3-zoom inside the library, past `moveTo`, whose behaviour is not
-        // reachable for a `translateExtent`. So every viewport the library publishes is clamped the
-        // way `moveTo` clamps, and written back when it strayed (ISC-409). A viewport set here
+        // A drag pans through the library's own pointer gestures, past `moveTo`, and the library has
+        // no `translateExtent`. So every viewport the library publishes is clamped the way `moveTo`
+        // clamps, and written back when it strayed (ISC-409). A viewport set here
         // arrives clamped already and passes unchanged.
         let published: ViewportState | null = null;
         effect(() => {
-            const vflow = this.vflow();
-            if (!vflow.initialized()) return;
-            const now = vflow.viewport();
+            if (!this.ready()) return;
+            const now = this.vflow().viewport();
             const before = published;
             published = now;
             if (before === null) return;
@@ -500,8 +507,7 @@ export class FlowCanvas {
         // on, after the library has published the viewport — a fit on the same tick included.
         // Nothing on close: with no occluder there is nothing to get out from under.
         effect((onCleanup) => {
-            const vflow = this.vflow();
-            if (!vflow.initialized()) return;
+            if (!this.ready()) return;
             const selected = this.selected();
             const occluder = this.occluder();
             if (selected === null || occluder === null) return;
@@ -569,7 +575,7 @@ export class FlowCanvas {
     }
 
     fit(): void {
-        this.vflow().fitView({padding: FIT_PADDING, duration: 0});
+        void this.vflow().fitView({padding: FIT_PADDING, duration: 0});
     }
 
     zoomIn(): void {
@@ -606,8 +612,8 @@ export class FlowCanvas {
     }
 
     /**
-     * Every wheel over the box, taken in the capture phase before d3-zoom's own listener on the
-     * svg sees it, and never passed on: the page does not scroll, and d3's zoom-per-notch never
+     * Every wheel over the box, taken in the capture phase before the library's own listener on its
+     * pane sees it, and never passed on: the page does not scroll, and the library's wheel zoom never
      * runs. A plain wheel or a two-finger scroll pans by its deltas at the current zoom; Ctrl or
      * Cmd with the wheel — and a trackpad pinch, which the browser sends as a Ctrl wheel — zooms
      * about the pointer by `exp(-deltaY * WHEEL_ZOOM_RATE)`, one step clamped to `WHEEL_ZOOM_STEP`.
@@ -661,7 +667,7 @@ export class FlowCanvas {
         this.pending = target;
         if (this.pendingTimer !== null) clearTimeout(this.pendingTimer);
         this.pendingTimer = setTimeout(() => ((this.pending = null), (this.pendingTimer = null)), PENDING_MS);
-        this.vflow().viewportTo(target);
+        void this.vflow().setViewport(target);
     }
 
     /**

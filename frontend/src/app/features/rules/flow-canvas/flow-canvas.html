@@ -4,20 +4,25 @@
   [attr.aria-label]="'rules.canvas.label' | transloco"
   #wheelBox
 >
-  <!-- ngx-vflow paints a literal white on its root svg by default; the canvas box's own base-200 instead (ISC-400). -->
   <!-- The drawing and the controls that act on it, as one area: the legend's strip sits under it
          and the control column is anchored inside the drawing rather than over that strip. -->
   <div class="flow-canvas-draw">
+    <!-- Nothing here is selected, dragged or connected by hand, and the stage cards and sub-node links
+         carry their own focus, so the library's selection and its node and edge tab stops are off. Its
+         background is the canvas box's own base-200, set in flow-canvas.css (ISC-400). -->
     <vflow
       class="flow-canvas-flow"
-      view="auto"
-      background="var(--color-base-200)"
       [nodes]="nodes()"
       [edges]="edges()"
       [minZoom]="zoom.min"
       [maxZoom]="zoom.max"
+      [nodesSelectable]="false"
+      [edgesSelectable]="false"
+      [nodesFocusable]="false"
+      [edgesFocusable]="false"
+      (initialized)="ready.set(true)"
     >
-      <ng-template let-ctx nodeHtml>
+      <ng-template let-ctx vNode [vNodeOf]="nodes()">
         @let d = ctx.data();
         <div
           class="flow-canvas-node"
@@ -64,25 +69,28 @@
               </span>
             </a>
           }
-          <!-- Anchors only, on the sides the layout's edges use; flow-canvas.css hides their dots. -->
+          <!-- Anchors only, on the sides the layout's edges use: empty elements the library places,
+               with nothing to draw and nothing to start or accept a connection. -->
           @for (h of d.handles; track h.id) {
-            <handle
+            <span
+              vHandle
+              class="flow-canvas-handle"
               aria-hidden="true"
-              [id]="h.id"
-              [type]="h.type"
+              [handleId]="h.id"
+              [handleType]="h.type"
               [position]="h.position"
               [offsetX]="h.offsetX"
+              [canStart]="false"
+              [canAccept]="false"
               [attr.data-handle]="h.id"
-              [attr.data-type]="h.type"
-              [attr.data-position]="h.position"
-            />
+            ></span>
           }
         </div>
       </ng-template>
-      <ng-template let-ctx edge>
+      <ng-template let-ctx vEdge [vEdgeOf]="edges()">
         @let paint = ctx.data();
         <!-- ISC-413: the run's place against this edge, carried in `paint.run` and painted by class; the
-                 arrow marker stays the canvas's own muted token (comment above `edges`), only the line moves.
+                 arrow marker stays the canvas's own muted token (flow-canvas.css), only the line moves.
                  `is-eclipsed` withholds the connector under an expanded stage — see `EdgePaint`. -->
         <svg:path
           class="flow-edge"

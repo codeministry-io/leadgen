@@ -140,9 +140,14 @@ describe('FlowCanvas in a browser', () => {
         const across = edge('stage:ARCHIVE->stage:ENRICH');
         expect(across.left).toBeGreaterThanOrEqual(box('stage:ARCHIVE').right - 0.5);
         expect(across.right).toBeLessThanOrEqual(box('stage:ENRICH').left + 0.5);
-        // the handles are anchors, not controls: no dot is drawn
-        const dots = Array.from(host.querySelectorAll('circle.default-handle'));
-        for (const dot of dots) expect(getComputedStyle(dot).display).toBe('none');
+        // the handles are anchors, not controls: empty boxes, nothing drawn and nothing to catch a pointer
+        const handles = Array.from(host.querySelectorAll<HTMLElement>('[data-v-handle]'));
+        expect(handles.length).toBeGreaterThan(0);
+        for (const handle of handles) {
+            const r = handle.getBoundingClientRect();
+            expect(r.width * r.height, handle.dataset['handle']).toBe(0);
+            expect(getComputedStyle(handle).pointerEvents, handle.dataset['handle']).toBe('none');
+        }
     });
 
     it('hangs FILTER\'s knockouts off one rail like a file tree: square segments, no overshoot, no arrow', async () => {
@@ -254,13 +259,13 @@ describe('FlowCanvas in a browser', () => {
 
     it('keeps a wheel inside the box, even at the zoom limit, and the page does not scroll', async () => {
         const {fixture, host} = await mount();
-        const svg = host.querySelector('svg');
-        if (svg === null) throw new Error('no svg');
+        const flow = host.querySelector('vflow');
+        if (flow === null) throw new Error('no vflow');
         const scrollY = window.scrollY;
 
         for (let i = 0; i < 12; i++) button(host, 'zoom-in').click();
         await settle(fixture);
-        const box = svg.getBoundingClientRect();
+        const box = flow.getBoundingClientRect();
         const wheel = new WheelEvent('wheel', {
             deltaY: -120,
             clientX: box.left + box.width / 2,
@@ -268,20 +273,20 @@ describe('FlowCanvas in a browser', () => {
             bubbles: true,
             cancelable: true,
         });
-        svg.dispatchEvent(wheel);
+        flow.dispatchEvent(wheel);
         await settle(fixture);
 
-        // At the zoom limit d3-zoom returns before preventDefault, which would scroll the page.
+        // At the zoom limit a library's wheel zoom may return before preventDefault, which would scroll the page.
         expect(wheel.defaultPrevented).toBe(true);
         expect(window.scrollY).toBe(scrollY);
     });
 
     describe('the wheel pans and only a pinch or Ctrl/Cmd zooms (ISC-404)', () => {
         function wheelOver(host: HTMLElement, init: WheelEventInit): WheelEvent {
-            const svg = host.querySelector('svg');
-            if (svg === null) throw new Error('no svg');
+            const flow = host.querySelector('vflow');
+            if (flow === null) throw new Error('no vflow');
             const wheel = new WheelEvent('wheel', {bubbles: true, cancelable: true, ...init});
-            svg.dispatchEvent(wheel);
+            flow.dispatchEvent(wheel);
             return wheel;
         }
 
@@ -421,24 +426,45 @@ describe('FlowCanvas in a browser', () => {
             expect(overlapY, label).toBeGreaterThanOrEqual(Math.min(FLOW_PAN_MARGIN, g.bottom - g.top) - 1);
         }
 
-        /** A mouse drag on the canvas's own svg, the way d3-zoom reads one: down on the svg, moves and up on the window. */
+        /**
+         * A mouse drag on the canvas's own surface, the way the library reads one: pointer down on
+         * whatever lies under a free point of the drawing, moves and up on the window. The press
+         * point is searched rather than taken at the centre, which a node may cover once zoomed.
+         */
         function drag(host: HTMLElement, dx: number, dy: number): void {
-            const svg = host.querySelector('svg')!;
-            const r = svg.getBoundingClientRect();
-            const x = r.left + r.width / 2;
-            const y = r.top + r.height / 2;
-            const at = (px: number, py: number): MouseEventInit => ({bubbles: true, cancelable: true, clientX: px, clientY: py, button: 0, view: window});
-            svg.dispatchEvent(new MouseEvent('mousedown', {...at(x, y), buttons: 1}));
-            for (let step = 1; step <= 6; step++) {
-                window.dispatchEvent(new MouseEvent('mousemove', {...at(x + (dx * step) / 6, y + (dy * step) / 6), buttons: 1}));
+            const r = host.querySelector('vflow')!.getBoundingClientRect();
+            let press: {target: Element; x: number; y: number} | null = null;
+            for (let y = r.top + 8; press === null && y < r.bottom - 8; y += 12) {
+                for (let x = r.left + 8; press === null && x < r.right - 8; x += 12) {
+                    const target = document.elementFromPoint(x, y);
+                    if (target?.closest('vflow') !== null && target?.closest('[data-v-node], button, a') === null) press = {target: target!, x, y};
+                }
             }
-            window.dispatchEvent(new MouseEvent('mouseup', at(x + dx, y + dy)));
+            if (press === null) throw new Error('no free canvas surface');
+            const {target, x, y} = press;
+            const at = (px: number, py: number): PointerEventInit => ({
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                clientX: px,
+                clientY: py,
+                button: 0,
+                view: window,
+                pointerId: 1,
+                pointerType: 'mouse',
+                isPrimary: true,
+            });
+            target.dispatchEvent(new PointerEvent('pointerdown', {...at(x, y), buttons: 1}));
+            for (let step = 1; step <= 6; step++) {
+                window.dispatchEvent(new PointerEvent('pointermove', {...at(x + (dx * step) / 6, y + (dy * step) / 6), buttons: 1}));
+            }
+            window.dispatchEvent(new PointerEvent('pointerup', at(x + dx, y + dy)));
         }
 
         function wheel(host: HTMLElement, dx: number, dy: number): void {
-            const svg = host.querySelector('svg')!;
+            const flow = host.querySelector('vflow')!;
             // A wheel pans against its delta: to push the graph right, the wheel turns left.
-            for (let i = 0; i < 20; i++) svg.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: -dx / 20, deltaY: -dy / 20}));
+            for (let i = 0; i < 20; i++) flow.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: -dx / 20, deltaY: -dy / 20}));
         }
 
         const PUSHES = [
@@ -458,6 +484,18 @@ describe('FlowCanvas in a browser', () => {
                 expectInReach(host, whole, `wheel ${side}`);
             }
         }
+
+        // The premise of every drag below: a drag the library does not read would leave the graph
+        // where it was, and "still in reach" would hold for nothing.
+        it('pans the graph with a drag on the canvas surface', async () => {
+            const {fixture, host} = await mount();
+            for (let i = 0; i < 3; i++) button(host, 'zoom-in').click();
+            await settle(fixture);
+            const before = graphBox(host);
+            drag(host, 60, 0);
+            await settle(fixture);
+            expect(graphBox(host).left - before.left).toBeCloseTo(60, 0);
+        });
 
         it('keeps the fitted graph wholly inside the box however far it is dragged or wheeled', async () => {
             const {fixture, host} = await mount();
@@ -551,9 +589,9 @@ describe('FlowCanvas in a browser', () => {
             const stand = sheet();
             fixture.componentRef.setInput('occluder', stand);
             await settle(fixture);
-            const svg = host.querySelector('svg')!;
+            const flow = host.querySelector('vflow')!;
             const push = async (dx: number): Promise<void> => {
-                for (let i = 0; i < 20; i++) svg.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: -dx / 20, deltaY: 0}));
+                for (let i = 0; i < 20; i++) flow.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: -dx / 20, deltaY: 0}));
                 await settle(fixture);
             };
             const right = (): number => Math.max(...Array.from(host.querySelectorAll('[data-node]'), (n) => n.getBoundingClientRect().right));
@@ -595,7 +633,7 @@ function rgb(css: string): Rgb {
 
 /**
  * ISC-400, rendered: what ngx-vflow paints is not in any token table. Its default background is a
- * literal white on the root svg, which in the dark theme put dark-theme cards on a white sheet and in
+ * literal white on its root, which in the dark theme put dark-theme cards on a white sheet and in
  * the light theme hid the white cards in it. The canvas hands the library a theme token instead.
  */
 describe.each(['lg-light', 'lg-dark'])('FlowCanvas under %s (ISC-400)', (theme) => {
@@ -608,8 +646,8 @@ describe.each(['lg-light', 'lg-dark'])('FlowCanvas under %s (ISC-400)', (theme) 
     it('paints the graph on the theme\'s base-200, with the cards on base-100 and edges and arrows at ≥ 3:1', async () => {
         const {host} = await mount();
         const root = getComputedStyle(document.documentElement);
-        const svg = host.querySelector<SVGSVGElement>('svg.root-svg')!;
-        const ground = rgb(getComputedStyle(svg).backgroundColor);
+        const flowRoot = host.querySelector<HTMLElement>('vflow [data-v-root]')!;
+        const ground = rgb(getComputedStyle(flowRoot).backgroundColor);
         expect(ground, 'vflow background').toEqual(rgb(root.getPropertyValue('--color-base-200')));
 
         const card = host.querySelector<HTMLElement>('.flow-node')!;
@@ -666,51 +704,43 @@ describe('the run in flight, painted on its edges (ISC-413)', () => {
      * WebKit paints the HTML of a `foreignObject` at the SVG's origin at zoom 1 as soon as one
      * element inside it is positioned, and repaints it only on a forced invalidation — the graph
      * showed one card, and the edges slid under frozen cards while panning (Safari 26, WebKit 26.6,
-     * 2026-09-26). No counter-declaration exists; the only repair is to position nothing in there.
-     * Three states, because the offenders came in all three: the card itself, the toggle of an
-     * expanded stage, and the hidden state text of a pass in flight (Tailwind's `sr-only`).
+     * 2026-09-26). ngx-vflow 2 drew every node in one; ngx-vflow 3 draws nodes as plain HTML in a
+     * transformed layer, so the trap went with the element. This holds that it stays gone, in the
+     * three states the offenders once came in: the plain canvas, a pass in flight, a stage expanded.
      */
-    const positioned = (host: HTMLElement): string[] =>
-        Array.from(host.querySelectorAll<Element>('foreignObject *'))
-            .filter((el) => getComputedStyle(el).position !== 'static')
-            .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} → ${getComputedStyle(el).position}`);
-
-    it('positions nothing inside a foreignObject on the plain canvas', async () => {
-        const {host} = await mount();
-        expect(positioned(host)).toEqual([]);
-    });
-
-    it('positions nothing inside a foreignObject with a pass in flight', async () => {
-        const host = await mountMidRun();
-        expect(positioned(host)).toEqual([]);
-    });
-
-    it('positions nothing inside a foreignObject with a stage expanded', async () => {
+    it('draws its nodes as plain HTML, with no foreignObject for WebKit to misplace, plain and with a stage expanded', async () => {
         const {fixture, host} = await mount();
+        expect(host.querySelectorAll('lg-flow-node').length).toBeGreaterThan(0);
+        expect(host.querySelectorAll('foreignObject')).toHaveLength(0);
         fixture.componentInstance.toggle('FILTER');
         await settle(fixture);
-        expect(positioned(host)).toEqual([]);
+        expect(host.querySelectorAll('foreignObject')).toHaveLength(0);
+    });
+
+    it('draws its nodes as plain HTML, with no foreignObject for WebKit to misplace, with a pass in flight', async () => {
+        const host = await mountMidRun();
+        expect(host.querySelectorAll('lg-flow-node').length).toBeGreaterThan(0);
+        expect(host.querySelectorAll('foreignObject')).toHaveLength(0);
     });
 
     /**
-     * `opacity` below 1 gives an element its own layer in WebKit exactly as `position` does, and
-     * the card goes to the corner with it. Hovering a legend entry dimmed the stages it does not
+     * `opacity` below 1 gave an element its own layer in WebKit inside a `foreignObject` exactly as
+     * `position` did, and the card went to the corner with it. Hovering a legend entry dimmed the stages it does not
      * name, and every dimmed card gathered at the canvas's top left until the pointer left
      * (Safari, 2026-09-27). Chromium paints both correctly, which is why this reads the computed
      * value instead of trusting the picture: the suite runs in Chromium.
      */
     const translucent = (host: HTMLElement): string[] =>
-        Array.from(host.querySelectorAll<Element>('foreignObject, foreignObject *'))
+        Array.from(host.querySelectorAll<Element>('[data-v-node], [data-v-node] *'))
             .filter((el) => Number(getComputedStyle(el).opacity) < 1)
             .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} → opacity ${getComputedStyle(el).opacity}`);
 
-    it('dims the stages a hovered legend entry does not name without an opacity or a position', async () => {
+    it('dims the stages a hovered legend entry does not name without an opacity', async () => {
         const {fixture, host} = await mount();
         fixture.componentRef.setInput('lit', new Set(['FILTER']));
         await settle(fixture);
 
         expect(translucent(host)).toEqual([]);
-        expect(positioned(host)).toEqual([]);
 
         // And the dimming still happens: the veil stands over the stages the entry does not name,
         // and over none of the ones it does.

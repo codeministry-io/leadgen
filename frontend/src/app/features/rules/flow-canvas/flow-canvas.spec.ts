@@ -78,7 +78,10 @@ const COUNTED = ['INGEST zeta', 'INGEST alpha', 'FILTER', 'ENRICH', 'SCORE', 'PA
 const SOURCES = ['zeta', 'alpha', 'mail', 'inbox'];
 const STAGES = ['DEDUPE', 'FILTER', 'ARCHIVE', 'ENRICH', 'CONTENT', 'FIELDS', 'SCORE', 'RETRIEVAL', 'OPEN', 'PACKAGE', 'DIGEST'];
 
-/** A rendered node: its label, and the x/y ngx-vflow placed its `<g>` at (`translate(x, y)`). */
+/**
+ * A rendered node: its label, and the x/y ngx-vflow placed its host at (`translate(xpx, ypx)`). jsdom
+ * serialises a zero y away, `translate(0px, 0px)` reads back as `translate(0px)`.
+ */
 interface Rendered {
     readonly label: string;
     readonly x: number;
@@ -86,22 +89,12 @@ interface Rendered {
 }
 
 function rendered(host: HTMLElement): Rendered[] {
-    return Array.from(host.querySelectorAll<SVGGElement>('g.vflow-node')).map((g) => {
-        const match = /translate\(\s*([-\d.e]+)[ ,]+([-\d.e]+)\s*\)/.exec(g.getAttribute('transform') ?? '');
-        if (match === null) throw new Error(`node without a translate: ${g.outerHTML.slice(0, 120)}`);
-        const id = g.querySelector<HTMLElement>('[data-node]')?.dataset['node'] ?? '';
-        return {label: id.replace(/^(ingest|stage):/, ''), x: Number(match[1]), y: Number(match[2])};
+    return Array.from(host.querySelectorAll<HTMLElement>('[data-v-node]')).map((node) => {
+        const match = /translate\(\s*([-\d.e]+)(?:px)?(?:[ ,]+([-\d.e]+)(?:px)?)?\s*\)/.exec(node.style.transform);
+        if (match === null) throw new Error(`node without a translate: ${node.style.transform}`);
+        const id = node.querySelector<HTMLElement>('[data-node]')?.dataset['node'] ?? '';
+        return {label: id.replace(/^(ingest|stage):/, ''), x: Number(match[1]), y: Number(match[2] ?? 0)};
     });
-}
-
-/*
- * jsdom gap, for the whole file: its `SVGSVGElement` has no `width`/`height`, and the first fit's
- * d3 transition reads `svg.width.baseVal` when its timer fires — which may be after the test that
- * mounted the canvas has ended. Left in place until the file is done; the environment goes with it.
- */
-const fileSvgProto = SVGSVGElement.prototype as unknown as Record<string, unknown>;
-for (const side of ['width', 'height'].filter((s) => !(s in fileSvgProto))) {
-    Object.defineProperty(fileSvgProto, side, {configurable: true, get: () => ({baseVal: {value: 0}})});
 }
 
 describe('FlowCanvas', () => {
@@ -143,7 +136,7 @@ describe('FlowCanvas', () => {
 
     it('draws one edge per layout edge', async () => {
         const host = await render();
-        expect(host.querySelectorAll('g[edge]').length).toBe(layout.edges.length);
+        expect(host.querySelectorAll('[data-v-edge]').length).toBe(layout.edges.length);
     });
 
     /**
@@ -151,7 +144,7 @@ describe('FlowCanvas', () => {
      * node's own markup on exactly the sides the layout chose for that edge.
      */
     function expectEdgesOnLayoutSides(host: HTMLElement, expected: ReturnType<typeof layoutWorkflow>) {
-        const paths = Array.from(host.querySelectorAll<SVGPathElement>('g[edge] path.flow-edge:not(.flow-edge-stub)'));
+        const paths = Array.from(host.querySelectorAll<SVGPathElement>('[data-v-edge] path.flow-edge:not(.flow-edge-stub)'));
         expect(paths).toHaveLength(expected.edges.length);
         const byId = new Map(paths.map((path) => [path.dataset['edge'] ?? '', path]));
         for (const edge of expected.edges) {
@@ -163,10 +156,10 @@ describe('FlowCanvas', () => {
             ];
             for (const end of ends) {
                 const box = host.querySelector(`[data-node="${end.node}"]`);
-                const handle = box?.querySelector<HTMLElement>(`handle[data-handle="${end.handle ?? ''}"]`);
+                const handle = box?.querySelector<HTMLElement>(`[data-v-handle][data-handle="${end.handle ?? ''}"]`);
                 expect(handle, `${edge.id} ${end.type}`).toBeTruthy();
-                expect(handle?.dataset['position'], `${edge.id} ${end.type}`).toBe(end.side);
-                expect(handle?.dataset['type'], `${edge.id} ${end.type}`).toBe(end.type);
+                expect(handle?.dataset['vHandlePosition'], `${edge.id} ${end.type}`).toBe(end.side);
+                expect(handle?.dataset['vHandleType'], `${edge.id} ${end.type}`).toBe(end.type);
             }
         }
     }
@@ -199,7 +192,7 @@ describe('FlowCanvas', () => {
 
     it('draws every stage node as an lg-flow-node carrying its phase', async () => {
         const host = await render();
-        const cards = Array.from(host.querySelectorAll<HTMLElement>('g.vflow-node lg-flow-node'));
+        const cards = Array.from(host.querySelectorAll<HTMLElement>('[data-v-node] lg-flow-node'));
         expect(cards).toHaveLength(layout.nodes.length);
         const filter = host.querySelector('lg-flow-node [data-stage="FILTER"]');
         expect(filter?.textContent).toContain('Sort');
@@ -300,7 +293,7 @@ describe('FlowCanvas', () => {
             }
             expect(host.querySelectorAll('.flow-node-width')).toHaveLength(1);
 
-            const edges = Array.from(host.querySelectorAll<SVGPathElement>('g[edge] path.flow-edge:not(.flow-edge-stub)'), (path) => path.dataset['edge'] ?? '');
+            const edges = Array.from(host.querySelectorAll<SVGPathElement>('[data-v-edge] path.flow-edge:not(.flow-edge-stub)'), (path) => path.dataset['edge'] ?? '');
             expect(edges.filter((id) => id.startsWith('stage:ENRICH->'))).toHaveLength(1);
             expect(edges.filter((id) => id.endsWith('->stage:ENRICH'))).toHaveLength(1);
             expect(edges).toHaveLength(layoutWorkflow(WIDE, new Set<string>(), FLOW_NODE_SIZES).edges.length);
@@ -324,23 +317,6 @@ describe('FlowCanvas', () => {
             interestTopics: [{name: 'payments', weight: 5}],
             disinterestTopics: [],
         };
-
-        /**
-         * jsdom gap: its `SVGSVGElement` has no `width`/`height`. ngx-vflow sends every viewport
-         * change, the first fit included, through a d3 transition, and d3-zoom's default extent
-         * reads `svg.width.baseVal` when that transition's timer fires — which these multi-step
-         * tests live long enough to see. A zero extent is all the fit needs here.
-         */
-        const svgProto = SVGSVGElement.prototype as unknown as Record<string, unknown>;
-        const shimmed = ['width', 'height'].filter((side) => !(side in svgProto));
-        beforeAll(() => {
-            for (const side of shimmed) {
-                Object.defineProperty(svgProto, side, {configurable: true, get: () => ({baseVal: {value: 0}})});
-            }
-        });
-        afterAll(() => {
-            for (const side of shimmed) Reflect.deleteProperty(svgProto, side);
-        });
 
         /** A pass in flight at the named stage, placed against the fixture's own workflow. */
         function at(stageId: string) {
@@ -473,14 +449,15 @@ describe('FlowCanvas', () => {
                 Array.from(host.querySelectorAll<HTMLElement>('button[data-action="expand"][aria-expanded="true"]'), (b) =>
                     b.closest<HTMLElement>('[data-node]')?.dataset['node'] ?? '',
                 ).sort();
-            // Let the library initialise and the first fit go out; what must not happen is a second one.
-            for (let i = 0; i < 50 && !vflow.initialized(); i++) {
-                await new Promise((resolve) => setTimeout(resolve, 10));
-                await fixture.whenStable();
-            }
-            expect(vflow.initialized()).toBe(true);
+            // Let the first fit go out; what must not happen is a second one. jsdom lays nothing out, so
+            // the library never reports `(initialized)` itself: the output is emitted here in its place,
+            // which arms the canvas exactly as the first layout in a browser does.
+            const fit = vi.spyOn(vflow, 'fitView');
+            vflow.initialized.emit();
             await fixture.whenStable();
-            const moves = [vi.spyOn(vflow, 'fitView'), vi.spyOn(vflow, 'viewportTo'), vi.spyOn(vflow, 'zoomTo'), vi.spyOn(vflow, 'panTo')];
+            await vi.waitFor(() => expect(fit).toHaveBeenCalledTimes(1));
+            fit.mockClear();
+            const moves = [fit, vi.spyOn(vflow, 'setViewport'), vi.spyOn(vflow, 'setCenter'), vi.spyOn(vflow, 'zoomTo'), vi.spyOn(vflow, 'zoomIn'), vi.spyOn(vflow, 'zoomOut')];
             const expandName = control().getAttribute('aria-label') ?? '';
             expect(expandName.trim()).not.toBe('');
 
@@ -549,7 +526,7 @@ describe('FlowCanvas', () => {
         /** Every drawn edge by id, with the run state and the eclipse the template painted on it. */
         function edgePaint(host: HTMLElement): Map<string, {run: string | null; eclipsed: boolean}> {
             return new Map(
-                Array.from(host.querySelectorAll<SVGPathElement>('g[edge] path.flow-edge:not(.flow-edge-stub)'), (path) => [
+                Array.from(host.querySelectorAll<SVGPathElement>('[data-v-edge] path.flow-edge:not(.flow-edge-stub)'), (path) => [
                     path.dataset['edge'] ?? '',
                     {run: path.dataset['run'] ?? null, eclipsed: path.classList.contains('is-eclipsed')},
                 ]),
