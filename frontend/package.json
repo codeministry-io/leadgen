@@ -30,7 +30,7 @@
     "@angular/platform-browser": "^22.2.5",
     "@angular/router": "^22.2.5",
     "@angular/service-worker": "^22.2.5",
-    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/archivo": "6.0.0",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@fontsource-variable/instrument-sans": "5.3.1",
     "@jsverse/transloco": "^8.4.0",
