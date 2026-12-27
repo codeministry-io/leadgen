@@ -13,7 +13,7 @@
         "@angular/platform-browser": "^22.2.5",
         "@angular/router": "^22.2.5",
         "@angular/service-worker": "^22.2.5",
-        "@fontsource-variable/archivo": "5.3.1",
+        "@fontsource-variable/archivo": "6.0.0",
         "@fontsource-variable/geist-mono": "5.3.1",
         "@fontsource-variable/instrument-sans": "5.3.1",
         "@jsverse/transloco": "^8.4.0",
@@ -232,7 +232,7 @@
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
-    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@5.3.1", "", {}, "sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg=="],
+    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@6.0.0", "", {}, "sha512-dWLt400bTsv722kvSHbtY82TljY6zreUEJijKQtJfbrR3hv9jO/xknO0wrYQegcWAe0Ymf3HGjjJ6cuAb01QyA=="],
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
