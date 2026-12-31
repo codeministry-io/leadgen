@@ -13,9 +13,9 @@
         "@angular/platform-browser": "^22.2.5",
         "@angular/router": "^22.2.5",
         "@angular/service-worker": "^22.2.5",
-        "@fontsource-variable/archivo": "6.0.1",
-        "@fontsource-variable/geist-mono": "6.0.1",
-        "@fontsource-variable/instrument-sans": "6.0.0",
+        "@fontsource-variable/archivo": "6.0.2",
+        "@fontsource-variable/geist-mono": "6.0.2",
+        "@fontsource-variable/instrument-sans": "6.0.1",
         "@jsverse/transloco": "^8.4.0",
         "@jsverse/transloco-messageformat": "^8.4.0",
         "@ngrx-toolkit/core": "^22.0.1",
@@ -232,11 +232,11 @@
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
-    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@6.0.1", "", {}, "sha512-e28Wt+ngitAEXLJ71rhouPdTuZx9NPD7rN8jOwEk4Y5ptb7dkXnnK6jsU3tGoN8HcGiFSBiSwPtW4UL7CQHyXw=="],
+    "@fontsource-variable/archivo": ["@fontsource-variable/archivo@6.0.2", "", {}, "sha512-9ymd9HLT2cNlayqv0/VfrdcAm943BlGDPW+q3HAcTBGJBHjN0GckrPo26cmkagYN80E7ltbel0FI0KQsQaoUpA=="],
 
-    "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@6.0.1", "", {}, "sha512-Co7agl6kVwqt2vxr8w+FNJ00PeGAwctARJOR4zEVJfQwRxIl88ZZ65CmnUhDABkdnWKF3JLh1hLUYXQCiBc8JA=="],
+    "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@6.0.2", "", {}, "sha512-RP9ishAvx0A6oybL9Xw+r/BmeQH7uxGfstap9KNO9UkXc4Ces+yRRoO8vW+GgFl3juKSOE0rqUGarwi07ymJPw=="],
 
-    "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@6.0.0", "", {}, "sha512-UJWJYFz3JCywONO20dGkJZKIUUgQqQ0RmjMrI57pbz+YbujPUWU1bwyvLo+/mNy/e0Hi6H7qJwVdtkD0zrQn2A=="],
+    "@fontsource-variable/instrument-sans": ["@fontsource-variable/instrument-sans@6.0.1", "", {}, "sha512-ocgEPLQhB7DOhRef2dcpiYK53HbBRkQHb7FAEpQFsJYyzqiFUzeKQoynfO0wMUUlgY9iRV3blS8AzhKXQWXacA=="],
 
     "@harperfast/extended-iterable": ["@harperfast/extended-iterable@1.0.7", "", {}, "sha512-e2q9txmNwrRWx1Ftatl5HJrayT/EmMISTHVN2kYnNjvc3Yg8ckl+bW5Y5gKTUGTmL6lzVQ2z/jKwXB0E2ZYNnw=="],
 
