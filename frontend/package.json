@@ -38,7 +38,7 @@
     "@ngrx-toolkit/core": "^22.0.1",
     "@ngrx/signals": "^22.0.1",
     "angular-oauth2-oidc": "^22.0.2",
-    "dompurify": "3.5.2",
+    "dompurify": "3.5.3",
     "echarts": "^6.1.0",
     "eventsource-parser": "4.1.5",
     "highlight.js": "^11.12.0",
